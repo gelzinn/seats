@@ -80,6 +80,7 @@ seats run claude:work    # launch one seat without activating it
 seats pin claude:work    # use this seat in this project (writes ./.seats)
 seats unpin claude
 seats auto-switch on     # off by default: move to the next seat when one hits its limit
+seats auto-switch exclude claude:personal   # never switch to or from this seat
 seats use api:openrouter
 seats health             # ask every seat to reply and see which ones work
 seats usage              # every seat's 5-hour and weekly usage, without sending a prompt
@@ -205,6 +206,21 @@ seats auto-switch on      # or: on --no-continue
 seats auto-switch status
 seats auto-switch off
 ```
+
+### Leave a seat out
+
+Every Claude Code and Codex seat takes part unless you leave it out. A seat left out is never switched to, even when it's the only one with room left. A session you start on it runs as with auto-switch off: no usage check and no limit hook, so its conversation never moves to another seat.
+
+```bash
+seats auto-switch exclude claude:personal   # one or more seat ids, as seats list shows them
+seats auto-switch include claude:personal   # let auto-switch use it again
+seats auto-switch                           # in a terminal: tick the seats it can use, with each account's email
+```
+
+- An id that names no seat is refused, so a typo never leaves the seat you meant in rotation.
+- `seats rename` keeps a seat left out under its new name. `seats remove` keeps the id in the list, so signing the same account in again under that name leaves it out too.
+- `seats auto-switch status` names the seats left out, and any that no longer exist. `seats auto-switch include` takes those off.
+- They're saved as `noAutoSwitch` in `~/.config/seats/config.json`.
 
 ## Claude Desktop on several accounts
 
@@ -570,13 +586,14 @@ Seats never signs in for you and never sends credentials anywhere. Keys stay in 
 | `src/providers/index.ts` | The list of providers; everything else reads from it |
 | `src/providers/helpers/` | Code shared by several providers (seat folders, API keys) |
 | `src/cli.ts` | Help text and routing to the commands |
-| `src/commands/<name>.ts` | One file per command, with its logic: `switch` (`seats`, `use`), `list` (`list`, `current`), `run` (`run`, `auto-switch`, `hook`), `pin` (`pin`, `unpin`), `sessions` (`sessions`, `move`), `share`, `exclude` (`exclude`, `include`), `manage` (`rename`, `remove`), `add`, `desktop`, `health`, `usage`, `doctor`, `sync`, `install` (`install`, `uninstall`), `plugin` (`install plugin`, `uninstall plugin`), `export` (`export`, `import`), `migrate` |
+| `src/commands/<name>.ts` | One file per command, with its logic: `switch` (`seats`, `use`), `list` (`list`, `current`), `run` (`run`, `auto-switch`, `hook`), `auto-switch` (its menu, `exclude`, `include`), `pin` (`pin`, `unpin`), `sessions` (`sessions`, `move`), `share`, `exclude` (`exclude`, `include`), `manage` (`rename`, `remove`), `add`, `desktop`, `health`, `usage`, `doctor`, `sync`, `install` (`install`, `uninstall`), `plugin` (`install plugin`, `uninstall plugin`), `export` (`export`, `import`), `migrate` |
 | `src/home-dirs.ts`, `src/store.ts` | Finding and naming seat folders; the `~/.config/seats` layout and `active.env` |
 | `src/share.ts`, `src/skills.ts`, `src/instructions.ts` | Sharing files between seats, and skills and instructions across tools |
 | `src/mcp/` | The tool-neutral MCP library and the JSON helpers adapters build on |
 | `src/trust.ts`, `src/herdr.ts` | Folder trust between seats on launch and from the session hook; resume commands for herdr |
 | `src/hook-paths.ts` | Points hooks in the shared settings that run through one seat at the shared copy |
 | `src/history.ts` | Sharing conversations and memory between seats (`seats share`) |
+| `src/auto-switch.ts` | The seats auto-switch leaves out, taken off every launch it supervises |
 | `src/fs.ts`, `src/types.ts`, `src/lib.ts` | Filesystem helpers, shared types, and the library API for other tools |
 | `plugins/` | The Paseo and herdr plugins |
 | `test/` | Tests, mirroring `src/`; `test/helpers/temp-home.ts` builds a throwaway `$HOME` |

@@ -34,10 +34,15 @@ Usage:
   seats pin [tool:seat] Pin a seat for this project in ./.seats; with no seat,
                         show the pins in effect here and their files
   seats unpin <tool>    Take a tool's pin out of ./.seats
-  seats auto-switch [on|off]
+  seats auto-switch [on|off|status]
                         Off by default. When on, a seat at its usage limit is
                         skipped, and a Claude Code session that hits it moves
-                        to the next seat with --resume
+                        to the next seat with --resume. Alone in a terminal,
+                        pick the seats it can use
+  seats auto-switch exclude|include <id>
+                        Leave a seat out of auto-switch: it's never switched
+                        to, and a session started on it stays there; include
+                        lets auto-switch use it again
   seats health [tool|id]
                         Ask each signed-in seat to reply and show which work
   seats usage [tool|id] [--json]
@@ -117,6 +122,7 @@ Examples:
   seats pin claude:work
   seats unpin claude
   seats auto-switch on
+  seats auto-switch exclude claude:personal
   seats sessions --all
   seats move 3f2a claude:work
   seats add claude work
