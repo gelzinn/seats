@@ -23,6 +23,9 @@ export function cancelIfNeeded<T>(value: T | symbol): asserts value is T {
   }
 }
 
+/** True when both ends are a terminal, so a command can ask for what's missing. */
+export const interactive = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
+
 export function fail(message: string): never {
   p.cancel(message);
   process.exit(1);

@@ -14,6 +14,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import pc from "picocolors";
+import { withoutKeptOut } from "../auto-switch.ts";
 import { isInside, isSymlink } from "../fs.ts";
 import { reportHerdrResume } from "../herdr.ts";
 import { linkFromSession, linkSessionHistory } from "../history.ts";
@@ -25,7 +26,8 @@ import { sameFile } from "../share.ts";
 import { readConfig, seatsHome, writeConfig } from "../store.ts";
 import { pullTrust, pushFromSession } from "../trust.ts";
 import type { Seat, SeatSource, Usage } from "../types.ts";
-import { fail, tilde } from "./ui.ts";
+import { autoSwitchMenu, changeKeptOut, keptOutNote } from "./auto-switch.ts";
+import { fail, interactive, tilde } from "./ui.ts";
 
 /** Sent after a mid-session switch, unless `seats auto-switch on --no-continue`. */
 export const CONTINUE_PROMPT = "Continue where you left off.";
@@ -214,8 +216,10 @@ export type SuperviseOptions = {
  * auto-switch on, a seat already at its limit is skipped, and a supervised
  * session that hits it mid-way reopens on the next seat with the
  * conversation. The global active seat (`~/.claude` etc.) never changes here.
+ * Seats left out of auto-switch are never switched to, nor away from.
  */
-export async function supervise(options: SuperviseOptions): Promise<number> {
+export async function supervise(launch: SuperviseOptions): Promise<number> {
+  const options = withoutKeptOut(launch);
   const { home, source, autoSwitch } = options;
   let listed: Seat[] | undefined;
   const seats = async () => (listed ??= Array.isArray(options.seats) ? options.seats : await options.seats());
@@ -386,24 +390,37 @@ export async function runCommand([id, ...args]: string[]): Promise<void> {
   });
 }
 
-/** `seats auto-switch [on|off|status] [--no-continue]` */
+/**
+ * `seats auto-switch [on|off|status] [--no-continue]`,
+ * `seats auto-switch exclude|include <seat-id>…`; alone in a terminal, a menu of seats.
+ */
 export async function autoSwitchCommand(argv: string[]): Promise<void> {
   const home = homedir();
-  const [mode = "status"] = argv.filter((arg) => !arg.startsWith("--"));
+  const words = argv.filter((arg) => !arg.startsWith("--"));
+  const [mode = "status", ...ids] = words;
   const config = readConfig(home);
-  if (mode === "on") {
+  if (words.length === 0 && interactive()) {
+    await autoSwitchMenu(home);
+  } else if (mode === "exclude" || mode === "include") {
+    try {
+      changeKeptOut(home, mode, ids);
+    } catch (error) {
+      fail((error as Error).message);
+    }
+  } else if (mode === "on") {
     writeConfig(home, { ...config, autoSwitch: true, autoContinue: !argv.includes("--no-continue") });
   } else if (mode === "off") {
     writeConfig(home, { ...config, autoSwitch: false });
   } else if (mode !== "status") {
-    fail("Use seats auto-switch on, off or status.");
+    fail("Use seats auto-switch on, off, status, exclude <seat-id> or include <seat-id>.");
   }
   const now = readConfig(home);
+  const out = keptOutNote(home);
   if (!now.autoSwitch) {
-    console.log("Auto-switch is off. Turn it on with seats auto-switch on.");
+    console.log(`Auto-switch is off. Turn it on with seats auto-switch on.${out}`);
     return;
   }
-  console.log(`Auto-switch is on.
+  console.log(`Auto-switch is on.${out}
 
 When you launch a tool through seats (seats, or seats run <tool>):
   - a seat already at its usage limit is skipped for the next one of that tool (Claude Code, Codex);

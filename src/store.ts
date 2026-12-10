@@ -50,6 +50,8 @@ export type SeatsConfig = {
   autoSwitch?: boolean;
   /** After a mid-session switch, send "continue" so the work goes on by itself. */
   autoContinue?: boolean;
+  /** Seats auto-switch never moves a session to or from, by seat id (`seats auto-switch exclude <id>`). */
+  noAutoSwitch?: string[];
   /** Shared items each seat keeps its own copy of, by seat id: `{ "claude:acme": ["CLAUDE.md"] }`. */
   exclude?: Record<string, string[]>;
   /** Seats that keep their own folder trust and approvals (`seats exclude <id> trust`): they neither give nor get any. */

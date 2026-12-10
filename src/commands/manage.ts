@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { renameInAutoSwitch } from "../auto-switch.ts";
 import { isInside, isSymlink, lexists, linkTarget, moveTree } from "../fs.ts";
 import { discoverSeatDirs } from "../home-dirs.ts";
 import { processesUsing, type RunningProcess, runningProcesses } from "../processes.ts";
@@ -12,7 +13,7 @@ import type { SeatSource } from "../types.ts";
 import { invalidSlug, type Runner, runInTerminal } from "./add.ts";
 import { discoverWithSpinner } from "./list.ts";
 import { repoint } from "./migrate.ts";
-import { cancelIfNeeded, fail, tilde } from "./ui.ts";
+import { cancelIfNeeded, fail, interactive, tilde } from "./ui.ts";
 
 /** CLIs whose seats seats can tell are in use: it launches them with a config-folder variable. */
 const managedSources = () =>
@@ -109,6 +110,8 @@ export function renameSeat(
   }
   repoint(home, seat.dir, target);
   removeLock(seat.dir);
+  // A seat left out of auto-switch must stay out under its new name.
+  renameInAutoSwitch(home, seat.id, nextId);
   return { id: nextId, dir: target, active, source: seat.source };
 }
 
@@ -179,8 +182,6 @@ async function pickSeatFolder(message: string, { skipActive = false } = {}): Pro
   cancelIfNeeded<string>(choice);
   return choice;
 }
-
-const interactive = () => process.stdin.isTTY && process.stdout.isTTY;
 
 /** `seats rename [tool:slug] [new-slug]`: asks for whatever is missing. */
 export async function renameCommand([id, to]: string[]): Promise<void> {
